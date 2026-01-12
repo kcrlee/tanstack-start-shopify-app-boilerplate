@@ -9,12 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ConvexExampleRouteImport } from './routes/convex-example'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiProxyEndpointRouteImport } from './routes/api/proxy-endpoint'
 import { Route as ApiWebhooksAppUninstalledRouteImport } from './routes/api/webhooks/app/uninstalled'
 import { Route as ApiWebhooksAppComplianceRouteImport } from './routes/api/webhooks/app/compliance'
 
+const ConvexExampleRoute = ConvexExampleRouteImport.update({
+  id: '/convex-example',
+  path: '/convex-example',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
@@ -46,6 +52,7 @@ const ApiWebhooksAppComplianceRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/convex-example': typeof ConvexExampleRoute
   '/api/proxy-endpoint': typeof ApiProxyEndpointRoute
   '/api/webhooks/app/compliance': typeof ApiWebhooksAppComplianceRoute
   '/api/webhooks/app/uninstalled': typeof ApiWebhooksAppUninstalledRoute
@@ -53,6 +60,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/convex-example': typeof ConvexExampleRoute
   '/api/proxy-endpoint': typeof ApiProxyEndpointRoute
   '/api/webhooks/app/compliance': typeof ApiWebhooksAppComplianceRoute
   '/api/webhooks/app/uninstalled': typeof ApiWebhooksAppUninstalledRoute
@@ -61,6 +69,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/convex-example': typeof ConvexExampleRoute
   '/api/proxy-endpoint': typeof ApiProxyEndpointRoute
   '/api/webhooks/app/compliance': typeof ApiWebhooksAppComplianceRoute
   '/api/webhooks/app/uninstalled': typeof ApiWebhooksAppUninstalledRoute
@@ -70,6 +79,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/convex-example'
     | '/api/proxy-endpoint'
     | '/api/webhooks/app/compliance'
     | '/api/webhooks/app/uninstalled'
@@ -77,6 +87,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/convex-example'
     | '/api/proxy-endpoint'
     | '/api/webhooks/app/compliance'
     | '/api/webhooks/app/uninstalled'
@@ -84,6 +95,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about'
+    | '/convex-example'
     | '/api/proxy-endpoint'
     | '/api/webhooks/app/compliance'
     | '/api/webhooks/app/uninstalled'
@@ -92,6 +104,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  ConvexExampleRoute: typeof ConvexExampleRoute
   ApiProxyEndpointRoute: typeof ApiProxyEndpointRoute
   ApiWebhooksAppComplianceRoute: typeof ApiWebhooksAppComplianceRoute
   ApiWebhooksAppUninstalledRoute: typeof ApiWebhooksAppUninstalledRoute
@@ -99,6 +112,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/convex-example': {
+      id: '/convex-example'
+      path: '/convex-example'
+      fullPath: '/convex-example'
+      preLoaderRoute: typeof ConvexExampleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/about': {
       id: '/about'
       path: '/about'
@@ -140,6 +160,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  ConvexExampleRoute: ConvexExampleRoute,
   ApiProxyEndpointRoute: ApiProxyEndpointRoute,
   ApiWebhooksAppComplianceRoute: ApiWebhooksAppComplianceRoute,
   ApiWebhooksAppUninstalledRoute: ApiWebhooksAppUninstalledRoute,

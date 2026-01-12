@@ -1,9 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { eq } from 'drizzle-orm'
 import type { AdminApiClient } from '@shopify/admin-api-client'
-import type { SelectSession, SelectShop } from '~/db/schema'
-import { db } from '~/db'
-import { sessions, shops } from '~/db/schema'
+import { api } from '../../../convex/_generated/api'
+import { createConvexServerClient } from '~/utils/convex-client'
+import {
+  type ConvexSession,
+  type ConvexShop,
+} from '~/utils/convex-helpers'
 import logger from '~/utils/logger'
 import { createGraphqlClient } from '~/utils/shopify/graphql-client'
 
@@ -82,29 +84,26 @@ export function verifyShopifyProxyRequest(request: Request): boolean {
 }
 
 /**
- * Fetches shop and session data from database with caching
+ * Fetches shop and session data from Convex
  */
 export async function fetchShopAndSession(shopDomain: string) {
-  const result = await db
-    .select({
-      shop: shops,
-      session: sessions,
-    })
-    .from(shops)
-    .leftJoin(sessions, eq(shops.domain, sessions.shop))
-    .where(eq(shops.domain, shopDomain))
-    .limit(1)
+  const convex = createConvexServerClient()
+
+  const [shop, session] = await Promise.all([
+    convex.query(api.shops.getByDomain, { domain: shopDomain }),
+    convex.query(api.sessions.getByShop, { shop: shopDomain }),
+  ])
 
   return {
-    shop: result[0]?.shop ?? null,
-    session: result[0]?.session ?? null,
+    shop: shop ?? null,
+    session: session ?? null,
   }
 }
 
 // Enhanced context type with better type safety
 export type ProxyContext = {
-  session: SelectSession
-  shop: SelectShop
+  session: ConvexSession
+  shop: ConvexShop
   graphql: AdminApiClient
 }
 
@@ -112,8 +111,8 @@ export type ProxyContext = {
  * Creates proxy context from session and shop data
  */
 export function createProxyContext(
-  session: SelectSession,
-  shop: SelectShop
+  session: ConvexSession,
+  shop: ConvexShop
 ): ProxyContext {
   if (!session.accessToken) {
     throw new Error('Session missing access token')
