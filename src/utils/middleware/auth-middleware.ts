@@ -10,7 +10,7 @@ import {
   createAuthContext,
   decodeSessionToken,
   extractSessionToken,
-  fetchSessionAndShop,
+  fetchSessionAndShopWrapper as fetchSessionAndShop,
   isSessionScopeValid,
   performTokenExchange,
 } from '~/utils/shopify/auth'
@@ -106,7 +106,7 @@ export const authMiddleware = createMiddleware({ type: 'function' }).server(
         if (
           session?.accessToken &&
           shop &&
-          isSessionScopeValid(session.scope)
+          isSessionScopeValid(session.scope || null)
         ) {
           const context = createAuthContext(session, shop)
 

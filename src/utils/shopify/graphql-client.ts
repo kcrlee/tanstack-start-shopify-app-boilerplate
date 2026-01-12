@@ -1,10 +1,10 @@
 import { createAdminApiClient } from '@shopify/admin-api-client'
-import type { SelectSession, SelectShop } from '~/db/schema'
+import type { ConvexSession, ConvexShop } from '~/utils/convex-helpers'
 import { apiVersion } from '~/utils/shopify/app'
 
 export const createGraphqlClient = (
-  shop: SelectShop,
-  session: SelectSession
+  shop: ConvexShop,
+  session: ConvexSession
 ) => {
   if (!session?.accessToken) {
     throw new Error('Session missing access token')

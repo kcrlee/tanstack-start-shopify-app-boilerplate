@@ -1,14 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { eq } from 'drizzle-orm'
-import { db } from '~/db'
-import { sessions } from '~/db/schema'
+import { api } from '../../../../../convex/_generated/api'
+import { createConvexServerClient } from '~/utils/convex-client'
 import logger from '~/utils/logger'
 import { webhookMiddleware } from '~/utils/middleware/proxy-middleware'
 import {
   checkWebhookDelay,
   isWebhookProcessed,
   markWebhookProcessed,
-} from '~/utils/webhooks/idempotency'
+} from '~/utils/convex-helpers'
 
 export const Route = createFileRoute('/api/webhooks/app/uninstalled')({
   server: {
@@ -27,8 +26,10 @@ export const Route = createFileRoute('/api/webhooks/app/uninstalled')({
             return new Response('Invalid webhook', { status: 401 })
           }
 
+          const convex = createConvexServerClient()
+
           // Check for duplicate webhook processing
-          if (webhookId && (await isWebhookProcessed(webhookId))) {
+          if (webhookId && (await isWebhookProcessed(convex, webhookId))) {
             logger.info('Duplicate webhook ignored', {
               webhookId,
               webhookTopic,
@@ -46,11 +47,18 @@ export const Route = createFileRoute('/api/webhooks/app/uninstalled')({
           })
 
           // Delete all sessions for the uninstalled shop
-          await db.delete(sessions).where(eq(sessions.shop, shopDomain))
+          const session = await convex.query(api.sessions.getByShop, {
+            shop: shopDomain,
+          })
+          if (session) {
+            await convex.mutation(api.sessions.deleteBySessionId, {
+              sessionId: session.sessionId,
+            })
+          }
 
           // Mark webhook as processed for idempotency
           if (webhookId) {
-            await markWebhookProcessed(webhookId)
+            await markWebhookProcessed(convex, webhookId, shopDomain, webhookTopic || undefined)
           }
 
           return new Response('OK', { status: 200 })

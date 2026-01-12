@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { PRODUCT_QUERY } from '~/graphql/queries'
-import { SYNC_SHOP_JOB_NAME, syncShopScheduler } from '~/jobs/sync-shop'
 import { authMiddleware } from '~/utils/middleware/auth-middleware'
 import logger from '~/utils/logger'
 
@@ -27,26 +26,6 @@ const homeLoader = createServerFn({ method: 'GET' })
     }
   })
 
-const homeAction = createServerFn({ method: 'POST' })
-  .middleware([authMiddleware])
-  .handler(async ({ context }) => {
-    await syncShopScheduler.upsertJobScheduler(
-      SYNC_SHOP_JOB_NAME,
-      {
-        pattern: '0 0 * * *', // Job will repeat every day at 00:00:00
-      },
-      {
-        data: context,
-      }
-    )
-  })
-
-const removeJob = createServerFn({ method: 'POST' })
-  .middleware([authMiddleware])
-  .handler(async () => {
-    await syncShopScheduler.removeJobScheduler(SYNC_SHOP_JOB_NAME)
-  })
-
 export const Route = createFileRoute('/')({
   loader: () => homeLoader(),
   component: HomeComponent,
@@ -66,10 +45,10 @@ function HomeComponent() {
           <s-paragraph>Error: {loaderData?.error}</s-paragraph>
         )}
 
-        <s-stack direction="inline" gap="small">
-          <s-button onClick={() => homeAction()}>Add Job</s-button>
-          <s-button onClick={() => removeJob()}>Remove Job</s-button>
-        </s-stack>
+        <s-paragraph>
+          Visit the <a href="/convex-example">Convex Example</a> page to see
+          how to query Convex from the server.
+        </s-paragraph>
       </s-section>
 
       {loaderData?.authSuccess ? (

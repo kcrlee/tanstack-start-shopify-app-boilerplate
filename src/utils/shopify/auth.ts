@@ -1,21 +1,19 @@
 import { RequestedTokenType } from '@shopify/shopify-api'
-import { eq } from 'drizzle-orm'
-import type { AdminApiClient } from '@shopify/admin-api-client'
 import type { Session } from '@shopify/shopify-api'
-import type { SelectSession, SelectShop } from '~/db/schema'
 import type { GetShopQuery } from '~/types/generated/admin.generated'
-import { db } from '~/db'
-import { sessions, shops } from '~/db/schema'
 import { SHOP_QUERY } from '~/graphql/queries'
 import { apiVersion, shopifyApp } from '~/utils/shopify/app'
-import { createGraphqlClient } from '~/utils/shopify/graphql-client'
+import { createConvexServerClient } from '~/utils/convex-client'
+import {
+  createAuthContext,
+  fetchSessionAndShop,
+  upsertSessionAndShop,
+  type ConvexSession,
+  type ConvexShop,
+} from '~/utils/convex-helpers'
 
-// Enhanced context type with better type safety
-export type AuthContext = {
-  session: SelectSession
-  shop: SelectShop
-  graphql: AdminApiClient
-}
+// Re-export types
+export type { AuthContext } from '~/utils/convex-helpers'
 
 // Minimal shop data required for upsert operations
 export type ShopUpsertData = {
@@ -64,97 +62,21 @@ export function extractSessionToken(
   return null
 }
 
-/**
- * Creates auth context from session and shop data
- */
-export function createAuthContext(
-  session: SelectSession,
-  shop: SelectShop
-): AuthContext {
-  if (!session.accessToken) {
-    throw new Error('Session missing access token')
-  }
-
-  const graphql = createGraphqlClient(shop, session)
-
-  return {
-    session,
-    shop,
-    graphql,
-  }
-}
+// Re-export createAuthContext from convex-helpers
+export { createAuthContext } from '~/utils/convex-helpers'
 
 /**
- * Gets or creates session and shop in database with proper error handling
- * Invalidates cache after updates to ensure fresh data
+ * Gets or creates session and shop in Convex
  */
-export async function upsertSessionAndShop(
+export async function upsertSessionAndShopWrapper(
   shopData: ShopUpsertData,
   sessionData: Session
 ): Promise<{
-  session: SelectSession
-  shop: SelectShop
+  session: ConvexSession
+  shop: ConvexShop
 }> {
-  const now = new Date().toISOString()
-
-  const result = await db.transaction(async tx => {
-    // Upsert session with normalized shop domain - returns the upserted record
-    const [session] = await tx
-      .insert(sessions)
-      .values({
-        id: sessionData.id,
-        shop: sessionData.shop,
-        state: sessionData.state,
-        isOnline: sessionData.isOnline,
-        scope: sessionData.scope,
-        expires: sessionData.expires,
-        accessToken: sessionData.accessToken,
-      })
-      .onConflictDoUpdate({
-        target: sessions.id,
-        set: {
-          accessToken: sessionData.accessToken,
-          expires: sessionData.expires,
-          scope: sessionData.scope,
-          state: sessionData.state,
-          shop: sessionData.shop,
-        },
-      })
-      .returning()
-
-    // Upsert shop - returns the upserted record
-    const [shop] = await tx
-      .insert(shops)
-      .values({
-        domain: sessionData.shop,
-        name: shopData.name,
-        email: shopData.email,
-        timezone: shopData.ianaTimezone,
-        currency: shopData.currencyCode,
-        plan: shopData.plan.publicDisplayName,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: shops.domain,
-        set: {
-          name: shopData.name,
-          email: shopData.email,
-          timezone: shopData.ianaTimezone,
-          currency: shopData.currencyCode,
-          plan: shopData.plan.publicDisplayName,
-          updatedAt: now,
-        },
-      })
-      .returning()
-
-    if (!session || !shop) {
-      throw new Error('Failed to create/retrieve session or shop')
-    }
-
-    return { session, shop }
-  })
-
-  return result
+  const convex = createConvexServerClient()
+  return upsertSessionAndShop(convex, shopData, sessionData)
 }
 
 /**
@@ -182,34 +104,28 @@ export async function fetchShopDataFromGraphQL(
 }
 
 /**
- * Fetches cached session and shop data in parallel
+ * Fetches cached session and shop data in parallel from Convex
  */
-export async function fetchSessionAndShop(
+export async function fetchSessionAndShopWrapper(
   sessionId: string,
   shopDomain: string
 ) {
-  const [session, shop] = await Promise.all([
-    db.query.sessions.findFirst({ where: eq(sessions.id, sessionId) }),
-    db.query.shops.findFirst({ where: eq(shops.domain, shopDomain) }),
-  ])
-
-  return { session, shop }
+  const convex = createConvexServerClient()
+  return fetchSessionAndShop(convex, sessionId, shopDomain)
 }
 
 /**
  * Converts existing shop record to ShopUpsertData format
  */
 export function shopRecordToUpsertData(
-  existingShop: NonNullable<
-    Awaited<ReturnType<typeof fetchSessionAndShop>>['shop']
-  >
+  existingShop: ConvexShop
 ): ShopUpsertData {
   return {
-    name: existingShop.name,
-    email: existingShop.email,
-    ianaTimezone: existingShop.timezone,
-    currencyCode: existingShop.currency,
-    plan: { publicDisplayName: existingShop.plan },
+    name: existingShop.name || null,
+    email: existingShop.email || null,
+    ianaTimezone: existingShop.timezone || null,
+    currencyCode: existingShop.currency || null,
+    plan: { publicDisplayName: existingShop.plan || null },
   }
 }
 
@@ -264,7 +180,7 @@ export async function performTokenExchange(token: string, shopDomain: string) {
   }
 
   // Check if shop exists to determine if this is a new installation
-  const { shop: existingShop } = await fetchSessionAndShop(
+  const { shop: existingShop } = await fetchSessionAndShopWrapper(
     tokenExchangeSession.id,
     shopDomain
   )
@@ -282,5 +198,5 @@ export async function performTokenExchange(token: string, shopDomain: string) {
     : graphqlShopToUpsertData(graphqlShopData!)
 
   // Persist session and shop
-  return upsertSessionAndShop(shopData, tokenExchangeSession)
+  return upsertSessionAndShopWrapper(shopData, tokenExchangeSession)
 }
